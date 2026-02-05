@@ -1,0 +1,2077 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Physics Demolition - Planck.js (Box2D)</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
+            color: white;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        #header {
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px;
+            text-align: center;
+            border-bottom: 2px solid #00ffff;
+        }
+        
+        #header h1 {
+            font-size: 28px;
+            color: #00ffff;
+            text-shadow: 0 0 10px #00ffff;
+        }
+        
+        #header .subtitle {
+            font-size: 14px;
+            opacity: 0.7;
+            margin-top: 5px;
+        }
+        
+        #game-container {
+            flex: 1;
+            display: flex;
+            position: relative;
+        }
+        
+        #canvas-area {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        canvas {
+            display: block;
+            background: #0a0e27;
+        }
+        
+        #sidebar {
+            width: 300px;
+            background: rgba(0, 0, 0, 0.9);
+            padding: 20px;
+            overflow-y: auto;
+            border-left: 2px solid #00ffff;
+        }
+        
+        .section {
+            margin-bottom: 25px;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            border: 1px solid rgba(0, 255, 255, 0.3);
+        }
+        
+        .section-title {
+            font-size: 18px;
+            color: #00ffff;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 12px;
+            margin: 5px 0;
+            background: rgba(0, 255, 255, 0.2);
+            border: 1px solid #00ffff;
+            color: white;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+        
+        .btn:hover {
+            background: rgba(0, 255, 255, 0.4);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 255, 255, 0.3);
+        }
+        
+        .btn.active {
+            background: rgba(0, 255, 255, 0.6);
+            border-color: #ffff00;
+        }
+        
+        .btn.danger {
+            background: rgba(255, 0, 0, 0.2);
+            border-color: #ff0000;
+        }
+        
+        .btn.danger:hover {
+            background: rgba(255, 0, 0, 0.4);
+        }
+        
+        .info-box {
+            background: rgba(0, 0, 0, 0.7);
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 5px 0;
+        }
+        
+        .info-label {
+            color: #aaa;
+        }
+        
+        .info-value {
+            color: #00ffff;
+            font-weight: bold;
+        }
+        
+        .block-palette {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .block-option {
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid transparent;
+            border-radius: 5px;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.3s;
+        }
+        
+        .block-option:hover {
+            border-color: #00ffff;
+            transform: scale(1.05);
+        }
+        
+        .block-option.active {
+            border-color: #ffff00;
+            background: rgba(255, 255, 0, 0.2);
+        }
+        
+        .block-color {
+            width: 100%;
+            height: 30px;
+            border-radius: 3px;
+            margin-bottom: 5px;
+        }
+        
+        .block-name {
+            font-size: 12px;
+        }
+        
+        #instructions {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #00ffff;
+            max-width: 300px;
+            z-index: 100;
+        }
+        
+        #instructions h3 {
+            color: #00ffff;
+            margin-bottom: 10px;
+        }
+        
+        #instructions p {
+            margin: 5px 0;
+            font-size: 14px;
+        }
+        
+        .key {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: monospace;
+        }
+        
+        @media (max-width: 768px) {
+            #sidebar {
+                width: 100%;
+                height: 40vh;
+                border-left: none;
+                border-top: 2px solid #00ffff;
+            }
+            
+            #game-container {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="header">
+        <h1>🏗️ Physics Demolition Arena</h1>
+        <div class="subtitle">Motor Físico: Planck.js (Box2D) | Joints Reais | Destruição Realista</div>
+    </div>
+    
+    <div id="game-container">
+        <div id="canvas-area">
+            <canvas id="canvas"></canvas>
+            
+            <div id="instructions">
+                <h3>🎮 Controles</h3>
+                <p>🖱️ <span class="key">Clique</span> - Atirar</p>
+                <p>🔢 <span class="key">1-8</span> - Trocar arma</p>
+                <p>⌨️ <span class="key">B</span> - Modo construção</p>
+                <p>⌨️ <span class="key">R</span> - Remover bloco</p>
+                <p>⌨️ <span class="key">Espaço</span> - Reset rápido</p>
+                <p>💥 8 armas únicas!</p>
+                <p>🏗️ 10 construções épicas!</p>
+            </div>
+        </div>
+        
+        <div id="sidebar">
+            <div class="section">
+                <div class="section-title">📊 Estatísticas</div>
+                <div class="info-box">
+                    <div class="info-row">
+                        <span class="info-label">Blocos:</span>
+                        <span class="info-value" id="blockCount">0</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Joints:</span>
+                        <span class="info-value" id="jointCount">0</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Destruídos:</span>
+                        <span class="info-value" id="destroyedCount">0</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Pontos:</span>
+                        <span class="info-value" id="score">0</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="section">
+                <div class="section-title">🔫 Arsenal de Armas</div>
+                <div id="weaponButtons"></div>
+            </div>
+            
+            <div class="section">
+                <div class="section-title">🏗️ Construções</div>
+                <button class="btn" onclick="spawnBuilding()">🏢 Prédio</button>
+                <button class="btn" onclick="spawnBridge()">🌉 Ponte</button>
+                <button class="btn" onclick="spawnTower()">🗼 Torre</button>
+                <button class="btn" onclick="spawnPyramid()">🔺 Pirâmide</button>
+                <button class="btn" onclick="spawnCastle()">🏰 Castelo</button>
+                <button class="btn" onclick="spawnSkyscraper()">🏙️ Arranha-céu</button>
+                <button class="btn" onclick="spawnFortress()">⛩️ Fortaleza</button>
+                <button class="btn" onclick="spawnDome()">🏛️ Domo</button>
+                <button class="btn" onclick="spawnArch()">🌁 Arco Romano</button>
+                <button class="btn" onclick="spawnSuspensionBridge()">🌉 Ponte Suspensa</button>
+            </div>
+            
+            <div class="section">
+                <div class="section-title">🔧 Controles</div>
+                <button class="btn" id="btnBuildMode">🔨 Modo Construção (B)</button>
+                <button class="btn danger" id="btnReset">🔄 Reset</button>
+            </div>
+            
+            <div class="section" id="blockPaletteSection" style="display: none;">
+                <div class="section-title">🎨 Paleta de Blocos</div>
+                <div class="block-palette" id="blockPalette"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Planck.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/planck@1.0.5/dist/planck.min.js"></script>
+    
+    <script>
+        // ==============================================
+        // CONFIGURAÇÃO DO PLANCK.JS (BOX2D)
+        // ==============================================
+        
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Escala: 1 metro = 30 pixels
+        const SCALE = 30;
+        const TIME_STEP = 1/60;
+        
+        // Criar mundo Box2D com Planck.js
+        const pl = planck;
+        const Vec2 = pl.Vec2;
+        const world = pl.World(Vec2(0, 10)); // Gravidade para baixo
+        
+        // ==============================================
+        // DEFINIÇÕES DE MATERIAIS
+        // ==============================================
+        
+        const MATERIALS = {
+            wood: {
+                name: 'Madeira',
+                color: '#8B4513',
+                density: 0.6,
+                friction: 0.8,
+                restitution: 0.1,
+                health: 50
+            },
+            stone: {
+                name: 'Pedra',
+                color: '#808080',
+                density: 2.0,
+                friction: 0.9,
+                restitution: 0.05,
+                health: 100
+            },
+            brick: {
+                name: 'Tijolo',
+                color: '#B22222',
+                density: 1.5,
+                friction: 0.85,
+                restitution: 0.08,
+                health: 80
+            },
+            metal: {
+                name: 'Metal',
+                color: '#C0C0C0',
+                density: 3.0,
+                friction: 0.7,
+                restitution: 0.15,
+                health: 150
+            },
+            glass: {
+                name: 'Vidro',
+                color: '#87CEEB',
+                density: 0.4,
+                friction: 0.3,
+                restitution: 0.3,
+                health: 20
+            },
+            concrete: {
+                name: 'Concreto',
+                color: '#696969',
+                density: 2.5,
+                friction: 0.95,
+                restitution: 0.03,
+                health: 120
+            }
+        };
+        
+        // ==============================================
+        // ESTADO DO JOGO
+        // ==============================================
+        
+        let gameState = {
+            blocks: [],
+            joints: [],
+            projectiles: [],
+            particles: [],
+            buildMode: false,
+            selectedMaterial: 'wood',
+            destroyedCount: 0,
+            score: 0,
+            mouseDown: false,
+            mousePos: { x: 0, y: 0 }
+        };
+        
+        // ==============================================
+        // REDIMENSIONAMENTO DO CANVAS
+        // ==============================================
+        
+        function resizeCanvas() {
+            const container = document.getElementById('canvas-area');
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+            
+            // Criar chão se não existir
+            if (!gameState.ground) {
+                createGround();
+            }
+        }
+        
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+        
+        // ==============================================
+        // CRIAR CHÃO
+        // ==============================================
+        
+        function createGround() {
+            const groundBody = world.createBody({
+                position: Vec2(canvas.width / SCALE / 2, canvas.height / SCALE - 0.5)
+            });
+            
+            groundBody.createFixture(pl.Box(canvas.width / SCALE / 2, 0.5), {
+                friction: 0.9,
+                restitution: 0.1
+            });
+            
+            gameState.ground = groundBody;
+        }
+        
+        // ==============================================
+        // CRIAR BLOCO COM BOX2D
+        // ==============================================
+        
+        function createBlock(x, y, width, height, material = 'wood', fixed = false) {
+            const mat = MATERIALS[material];
+            
+            // Criar corpo Box2D
+            const body = world.createBody({
+                type: fixed ? 'static' : 'dynamic',
+                position: Vec2(x / SCALE, y / SCALE),
+                angle: 0,
+                linearDamping: 0.1,
+                angularDamping: 0.3
+            });
+            
+            // Criar fixture (forma)
+            body.createFixture(pl.Box(width / SCALE / 2, height / SCALE / 2), {
+                density: mat.density,
+                friction: mat.friction,
+                restitution: mat.restitution
+            });
+            
+            // Dados customizados
+            const blockData = {
+                body: body,
+                width: width,
+                height: height,
+                material: material,
+                color: mat.color,
+                health: mat.health,
+                maxHealth: mat.health,
+                fixed: fixed,
+                joints: []
+            };
+            
+            body.setUserData(blockData);
+            gameState.blocks.push(blockData);
+            
+            return blockData;
+        }
+        
+        // ==============================================
+        // CRIAR JOINTS (CONEXÕES)
+        // ==============================================
+        
+        function createWeldJoint(block1, block2) {
+            const anchor = Vec2(
+                (block1.body.getPosition().x + block2.body.getPosition().x) / 2,
+                (block1.body.getPosition().y + block2.body.getPosition().y) / 2
+            );
+            
+            const joint = world.createJoint(pl.WeldJoint({
+                frequencyHz: 5,
+                dampingRatio: 0.7
+            }, block1.body, block2.body, anchor));
+            
+            const jointData = {
+                joint: joint,
+                block1: block1,
+                block2: block2,
+                type: 'weld',
+                strength: 1000,
+                broken: false
+            };
+            
+            block1.joints.push(jointData);
+            block2.joints.push(jointData);
+            gameState.joints.push(jointData);
+            
+            return jointData;
+        }
+        
+        function createDistanceJoint(block1, block2, length = null) {
+            const pos1 = block1.body.getPosition();
+            const pos2 = block2.body.getPosition();
+            
+            if (length === null) {
+                const dx = pos2.x - pos1.x;
+                const dy = pos2.y - pos1.y;
+                length = Math.sqrt(dx * dx + dy * dy);
+            }
+            
+            const joint = world.createJoint(pl.DistanceJoint({
+                frequencyHz: 4,
+                dampingRatio: 0.5,
+                length: length
+            }, block1.body, block2.body, pos1, pos2));
+            
+            const jointData = {
+                joint: joint,
+                block1: block1,
+                block2: block2,
+                type: 'distance',
+                strength: 500,
+                broken: false
+            };
+            
+            block1.joints.push(jointData);
+            block2.joints.push(jointData);
+            gameState.joints.push(jointData);
+            
+            return jointData;
+        }
+        
+        // ==============================================
+        // CONECTAR BLOCOS PRÓXIMOS
+        // ==============================================
+        
+        function connectNearbyBlocks(useWeldJoints = true) {
+            const connectionRadius = 1.5; // em metros
+            
+            for (let i = 0; i < gameState.blocks.length; i++) {
+                for (let j = i + 1; j < gameState.blocks.length; j++) {
+                    const b1 = gameState.blocks[i];
+                    const b2 = gameState.blocks[j];
+                    
+                    if (b1.fixed && b2.fixed) continue;
+                    
+                    const pos1 = b1.body.getPosition();
+                    const pos2 = b2.body.getPosition();
+                    
+                    const dx = pos2.x - pos1.x;
+                    const dy = pos2.y - pos1.y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    
+                    if (distance < connectionRadius) {
+                        // Verificar se já existe joint entre eles
+                        const alreadyConnected = b1.joints.some(j => 
+                            (j.block1 === b1 && j.block2 === b2) || 
+                            (j.block1 === b2 && j.block2 === b1)
+                        );
+                        
+                        if (!alreadyConnected) {
+                            if (useWeldJoints) {
+                                createWeldJoint(b1, b2);
+                            } else {
+                                createDistanceJoint(b1, b2);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        
+        // ==============================================
+        // CONSTRUÇÕES AVANÇADAS E DETALHADAS
+        // ==============================================
+        
+        const constructionTypes = {
+            building: { name: '🏢 Prédio', icon: '🏢' },
+            bridge: { name: '🌉 Ponte', icon: '🌉' },
+            tower: { name: '🗼 Torre', icon: '🗼' },
+            pyramid: { name: '🔺 Pirâmide', icon: '🔺' },
+            castle: { name: '🏰 Castelo', icon: '🏰' },
+            skyscraper: { name: '🏙️ Arranha-céu', icon: '🏙️' },
+            fortress: { name: '⛩️ Fortaleza', icon: '⛩️' },
+            dome: { name: '🏛️ Domo', icon: '🏛️' },
+            arch: { name: '🌁 Arco Romano', icon: '🌁' },
+            suspension: { name: '🌉 Ponte Suspensa', icon: '🌉' }
+        };
+        
+        function spawnBuilding() {
+            clearScene();
+            
+            const centerX = canvas.width / 2;
+            const baseY = canvas.height - 100;
+            const blockWidth = 40;
+            const blockHeight = 40;
+            const floors = 8;
+            const blocksPerFloor = 6;
+            
+            // Fundação reforçada
+            for (let x = 0; x < blocksPerFloor; x++) {
+                createBlock(
+                    centerX - (blocksPerFloor * blockWidth / 2) + x * blockWidth + blockWidth / 2,
+                    baseY,
+                    blockWidth,
+                    blockHeight,
+                    'concrete',
+                    true
+                );
+            }
+            
+            // Pilares estruturais
+            for (let floor = 1; floor <= floors; floor++) {
+                // Pilares laterais
+                createBlock(
+                    centerX - (blocksPerFloor * blockWidth / 2) + blockWidth / 2,
+                    baseY - floor * blockHeight,
+                    blockWidth,
+                    blockHeight,
+                    'metal'
+                );
+                
+                createBlock(
+                    centerX + (blocksPerFloor * blockWidth / 2) - blockWidth / 2,
+                    baseY - floor * blockHeight,
+                    blockWidth,
+                    blockHeight,
+                    'metal'
+                );
+                
+                // Paredes
+                for (let x = 1; x < blocksPerFloor - 1; x++) {
+                    const material = floor === floors ? 'wood' : (floor > floors / 2 ? 'brick' : 'stone');
+                    createBlock(
+                        centerX - (blocksPerFloor * blockWidth / 2) + x * blockWidth + blockWidth / 2,
+                        baseY - floor * blockHeight,
+                        blockWidth,
+                        blockHeight,
+                        material
+                    );
+                }
+            }
+            
+            // Telhado
+            const roofY = baseY - (floors + 1) * blockHeight;
+            for (let x = 0; x < blocksPerFloor; x++) {
+                createBlock(
+                    centerX - (blocksPerFloor * blockWidth / 2) + x * blockWidth + blockWidth / 2,
+                    roofY,
+                    blockWidth,
+                    blockHeight / 2,
+                    'wood'
+                );
+            }
+            
+            connectNearbyBlocks(true);
+            updateStats();
+        }
+        
+        function spawnBridge() {
+            clearScene();
+            
+            const centerX = canvas.width / 2;
+            const bridgeY = canvas.height - 180;
+            const bridgeLength = 12;
+            const blockWidth = 40;
+            const blockHeight = 20;
+            
+            // Torres de suporte
+            for (let side = 0; side < 2; side++) {
+                const towerX = centerX + (side === 0 ? -bridgeLength * blockWidth / 2 : bridgeLength * blockWidth / 2);
+                
+                for (let i = 0; i < 6; i++) {
+                    createBlock(
+                        towerX,
+                        canvas.height - 50 - i * blockHeight,
+                        blockWidth,
+                        blockHeight,
+                        i === 0 ? 'concrete' : 'stone',
+                        i === 0
+                    );
+                }
+            }
+            
+            // Tabuleiro duplo
+            for (let layer = 0; layer < 2; layer++) {
+                for (let x = 0; x < bridgeLength; x++) {
+                    createBlock(
+                        centerX - (bridgeLength * blockWidth / 2) + x * blockWidth + blockWidth / 2,
+                        bridgeY - layer * blockHeight / 2,
+                        blockWidth,
+                        blockHeight / 2,
+                        'wood'
+                    );
+                }
+            }
+            
+            // Cabos de sustentação
+            const cableCount = 5;
+            for (let i = 1; i < cableCount; i++) {
+                const x = centerX - (bridgeLength * blockWidth / 2) + (bridgeLength * blockWidth / cableCount) * i;
+                
+                createBlock(
+                    x,
+                    bridgeY - 3 * blockHeight,
+                    blockWidth / 3,
+                    3 * blockHeight,
+                    'metal'
+                );
+            }
+            
+            connectNearbyBlocks(false);
+            updateStats();
+        }
+        
+        function spawnTower() {
+            clearScene();
+            
+            const centerX = canvas.width / 2;
+            const baseY = canvas.height - 100;
+            const blockSize = 40;
+            const levels = 15;
+            const baseWidth = 4;
+            
+            // Base larga com fundação
+            for (let x = -baseWidth; x <= baseWidth; x++) {
+                createBlock(
+                    centerX + x * blockSize,
+                    baseY,
+                    blockSize,
+                    blockSize,
+                    'concrete',
+                    true
+                );
+            }
+            
+            // Níveis progressivamente menores
+            for (let i = 1; i < levels; i++) {
+                const width = Math.max(1, baseWidth - Math.floor(i / 3));
+                
+                for (let x = -width; x <= width; x++) {
+                    const material = i < 5 ? 'concrete' : (i < 10 ? 'stone' : 'brick');
+                    createBlock(
+                        centerX + x * blockSize,
+                        baseY - i * blockSize,
+                        blockSize,
+                        blockSize,
+                        material
+                    );
+                }
+            }
+            
+            // Topo pontiagudo
+            for (let i = 0; i < 3; i++) {
+                createBlock(
+                    centerX,
+                    baseY - (levels + i) * blockSize,
+                    blockSize * (3 - i) / 3,
+                    blockSize,
+                    'metal'
+                );
+            }
+            
+            connectNearbyBlocks(true);
+            updateStats();
+        }
+        
+        function spawnPyramid() {
+            clearScene();
+            
+            const centerX = canvas.width / 2;
+            const baseY = canvas.height - 100;
+            const blockSize = 35;
+            const levels = 9;
+            
+            for (let level = 0; level < levels; level++) {
+                const blocksInLevel = levels - level;
+                const isBase = level === 0;
+                
+                for (let x = 0; x < blocksInLevel; x++) {
+                    createBlock(
+                        centerX - (blocksInLevel * blockSize / 2) + x * blockSize + blockSize / 2,
+                        baseY - level * blockSize,
+                        blockSize,
+                        blockSize,
+                        isBase ? 'concrete' : (level < 3 ? 'stone' : 'brick'),
+                        isBase
+                    );
+                }
+            }
+            
+            // Capstone dourada
+            createBlock(
+                centerX,
+                baseY - levels * blockSize,
+                blockSize * 0.8,
+                blockSize * 0.8,
+                'metal'
+            );
+            
+            connectNearbyBlocks(true);
+            updateStats();
+        }
+        
+        function spawnCastle() {
+            clearScene();
+            
+            const centerX = canvas.width / 2;
+            const baseY = canvas.height - 100;
+            const blockSize = 40;
+            const wallHeight = 8;
+            const towerHeight = 12;
+            const width = 10;
+            
+            // Fundação
+            for (let x = -width; x <= width; x++) {
+                createBlock(
+                    centerX + x * blockSize,
+                    baseY,
+                    blockSize,
+                    blockSize,
+                    'concrete',
+                    true
+                );
+            }
+            
+            // Torres laterais
+            for (let side = 0; side < 2; side++) {
+                const towerX = centerX + (side === 0 ? -width * blockSize : width * blockSize);
+                
+                for (let y = 1; y < towerHeight; y++) {
+                    for (let x = -1; x <= 1; x++) {
+                        createBlock(
+                            towerX + x * blockSize,
+                            baseY - y * blockSize,
+                            blockSize,
+                            blockSize,
+                            y < 3 ? 'concrete' : 'stone'
+                        );
+                    }
+                }
+                
+                // Ameias
+                for (let x = -1; x <= 1; x += 2) {
+                    createBlock(
+                        towerX + x * blockSize,
+                        baseY - towerHeight * blockSize,
+                        blockSize / 2,
+                        blockSize,
+                        'stone'
+                    );
+                }
+            }
+            
+            // Muralhas
+            for (let y = 1; y <= wallHeight; y++) {
+                // Parede esquerda
+                for (let x = -width + 2; x < -1; x++) {
+                    createBlock(
+                        centerX + x * blockSize,
+                        baseY - y * blockSize,
+                        blockSize,
+                        blockSize,
+                        'stone'
+                    );
+                }
+                
+                // Parede direita
+                for (let x = 2; x < width - 1; x++) {
+                    createBlock(
+                        centerX + x * blockSize,
+                        baseY - y * blockSize,
+                        blockSize,
+                        blockSize,
+                        'stone'
+                    );
+                }
+            }
+            
+            // Torre central
+            for (let y = 1; y < towerHeight + 2; y++) {
+                createBlock(
+                    centerX,
+                    baseY - y * blockSize,
+                    blockSize,
+                    blockSize,
+                    y < 4 ? 'concrete' : 'brick'
+                );
+            }
+            
+            connectNearbyBlocks(true);
+            updateStats();
+        }
+        
+        function spawnSkyscraper() {
+            clearScene();
+            
+            const centerX = canvas.width / 2;
+            const baseY = canvas.height - 100;
+            const blockWidth = 35;
+            const blockHeight = 35;
+            const floors = 18;
+            const width = 5;
+            
+            // Fundação massiva
+            for (let x = -width - 1; x <= width + 1; x++) {
+                createBlock(
+                    centerX + x * blockWidth,
+                    baseY,
+                    blockWidth,
+                    blockHeight,
+                    'concrete',
+                    true
+                );
+            }
+            
+            // Estrutura principal com núcleo
+            for (let floor = 1; floor <= floors; floor++) {
+                const currentWidth = floor > 12 ? width - 1 : width;
+                
+                // Núcleo central
+                for (let x = -1; x <= 1; x++) {
+                    createBlock(
+                        centerX + x * blockWidth,
+                        baseY - floor * blockHeight,
+                        blockWidth,
+                        blockHeight,
+                        'metal'
+                    );
+                }
+                
+                // Fachada
+                for (let x = -currentWidth; x <= currentWidth; x++) {
+                    if (Math.abs(x) > 1) {
+                        const material = floor < 6 ? 'concrete' : (floor < 12 ? 'stone' : 'glass');
+                        createBlock(
+                            centerX + x * blockWidth,
+                            baseY - floor * blockHeight,
+                            blockWidth,
+                            blockHeight,
+                            material
+                        );
+                    }
+                }
+            }
+            
+            // Antena
+            for (let i = 1; i <= 3; i++) {
+                createBlock(
+                    centerX,
+                    baseY - (floors + i) * blockHeight,
+                    blockWidth / 2,
+                    blockHeight,
+                    'metal'
+                );
+            }
+            
+            connectNearbyBlocks(true);
+            updateStats();
+        }
+        
+        function spawnFortress() {
+            clearScene();
+            
+            const centerX = canvas.width / 2;
+            const baseY = canvas.height - 100;
+            const blockSize = 38;
+            const width = 12;
+            const height = 10;
+            
+            // Base fortificada
+            for (let x = -width; x <= width; x++) {
+                for (let y = 0; y < 2; y++) {
+                    createBlock(
+                        centerX + x * blockSize,
+                        baseY - y * blockSize,
+                        blockSize,
+                        blockSize,
+                        'concrete',
+                        y === 0
+                    );
+                }
+            }
+            
+            // Paredes externas
+            for (let y = 2; y < height; y++) {
+                // Parede esquerda
+                for (let x = -width; x < -width + 2; x++) {
+                    createBlock(
+                        centerX + x * blockSize,
+                        baseY - y * blockSize,
+                        blockSize,
+                        blockSize,
+                        'stone'
+                    );
+                }
+                
+                // Parede direita
+                for (let x = width - 1; x <= width; x++) {
+                    createBlock(
+                        centerX + x * blockSize,
+                        baseY - y * blockSize,
+                        blockSize,
+                        blockSize,
+                        'stone'
+                    );
+                }
+            }
+            
+            // Torres de canto
+            for (let corner = 0; corner < 4; corner++) {
+                const x = corner < 2 ? -width : width;
+                const extraHeight = 4;
+                
+                for (let y = height; y < height + extraHeight; y++) {
+                    createBlock(
+                        centerX + x * blockSize,
+                        baseY - y * blockSize,
+                        blockSize,
+                        blockSize,
+                        'metal'
+                    );
+                }
+            }
+            
+            // Estruturas internas
+            for (let y = 2; y < height - 2; y++) {
+                for (let x = -width + 4; x < width - 3; x += 3) {
+                    createBlock(
+                        centerX + x * blockSize,
+                        baseY - y * blockSize,
+                        blockSize,
+                        blockSize,
+                        'brick'
+                    );
+                }
+            }
+            
+            connectNearbyBlocks(true);
+            updateStats();
+        }
+        
+        function spawnDome() {
+            clearScene();
+            
+            const centerX = canvas.width / 2;
+            const baseY = canvas.height - 100;
+            const blockSize = 35;
+            const radius = 6;
+            
+            // Base circular
+            for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 8) {
+                const x = Math.cos(angle) * radius * blockSize;
+                const y = Math.sin(angle) * radius * blockSize * 0.3;
+                
+                createBlock(
+                    centerX + x,
+                    baseY + y,
+                    blockSize,
+                    blockSize,
+                    'concrete',
+                    true
+                );
+            }
+            
+            // Camadas do domo
+            for (let layer = 0; layer < 5; layer++) {
+                const layerRadius = radius - layer * 1.2;
+                const layerY = baseY - layer * blockSize * 1.5;
+                const segments = Math.max(8, Math.floor(16 - layer * 2));
+                
+                for (let i = 0; i < segments; i++) {
+                    const angle = (Math.PI * 2 / segments) * i;
+                    const x = Math.cos(angle) * layerRadius * blockSize;
+                    const z = Math.sin(angle) * layerRadius * blockSize;
+                    
+                    const material = layer < 2 ? 'stone' : (layer < 4 ? 'brick' : 'glass');
+                    createBlock(
+                        centerX + x,
+                        layerY,
+                        blockSize * 0.9,
+                        blockSize * 0.9,
+                        material
+                    );
+                }
+            }
+            
+            // Cúpula central
+            createBlock(
+                centerX,
+                baseY - 5 * blockSize * 1.5,
+                blockSize * 1.2,
+                blockSize * 1.2,
+                'metal'
+            );
+            
+            connectNearbyBlocks(true);
+            updateStats();
+        }
+        
+        function spawnArch() {
+            clearScene();
+            
+            const centerX = canvas.width / 2;
+            const baseY = canvas.height - 100;
+            const blockSize = 38;
+            const archWidth = 8;
+            const archHeight = 10;
+            
+            // Pilares laterais
+            for (let side = 0; side < 2; side++) {
+                const pillarX = centerX + (side === 0 ? -archWidth * blockSize / 2 : archWidth * blockSize / 2);
+                
+                for (let y = 0; y < archHeight; y++) {
+                    for (let x = -1; x <= 1; x++) {
+                        createBlock(
+                            pillarX + x * blockSize,
+                            baseY - y * blockSize,
+                            blockSize,
+                            blockSize,
+                            y === 0 ? 'concrete' : 'stone',
+                            y === 0
+                        );
+                    }
+                }
+            }
+            
+            // Arco semicircular
+            const segments = 12;
+            for (let i = 0; i <= segments; i++) {
+                const angle = Math.PI * (i / segments);
+                const x = Math.cos(angle) * archWidth * blockSize / 2;
+                const y = Math.sin(angle) * archWidth * blockSize / 2;
+                
+                createBlock(
+                    centerX + x,
+                    baseY - archHeight * blockSize + y,
+                    blockSize,
+                    blockSize * 0.8,
+                    'brick'
+                );
+            }
+            
+            connectNearbyBlocks(true);
+            updateStats();
+        }
+        
+        function spawnSuspensionBridge() {
+            clearScene();
+            
+            const centerX = canvas.width / 2;
+            const bridgeY = canvas.height - 200;
+            const bridgeLength = 15;
+            const blockWidth = 38;
+            const blockHeight = 18;
+            
+            // Torres principais
+            for (let side = 0; side < 2; side++) {
+                const towerX = centerX + (side === 0 ? -bridgeLength * blockWidth / 3 : bridgeLength * blockWidth / 3);
+                
+                for (let y = 0; y < 10; y++) {
+                    for (let x = -1; x <= 1; x++) {
+                        createBlock(
+                            towerX + x * blockWidth,
+                            canvas.height - 50 - y * blockHeight,
+                            blockWidth,
+                            blockHeight,
+                            y === 0 ? 'concrete' : (y < 5 ? 'stone' : 'metal'),
+                            y === 0
+                        );
+                    }
+                }
+            }
+            
+            // Tabuleiro
+            for (let x = 0; x < bridgeLength; x++) {
+                createBlock(
+                    centerX - (bridgeLength * blockWidth / 2) + x * blockWidth + blockWidth / 2,
+                    bridgeY,
+                    blockWidth,
+                    blockHeight / 2,
+                    'wood'
+                );
+            }
+            
+            // Cabos de sustentação
+            const cableSpacing = 2;
+            for (let x = 0; x < bridgeLength; x += cableSpacing) {
+                const cableX = centerX - (bridgeLength * blockWidth / 2) + x * blockWidth;
+                
+                createBlock(
+                    cableX,
+                    bridgeY - 4 * blockHeight,
+                    blockWidth / 4,
+                    4 * blockHeight,
+                    'metal'
+                );
+            }
+            
+            connectNearbyBlocks(false);
+            updateStats();
+        }
+        
+        // ==============================================
+        // SISTEMA DE ARMAS AVANÇADO
+        // ==============================================
+        
+        const WEAPONS = {
+            cannonball: {
+                name: '💣 Bola de Canhão',
+                damage: 30,
+                radius: 0.4,
+                speed: 15,
+                color: '#ff0000',
+                density: 5.0,
+                restitution: 0.6,
+                cooldown: 500
+            },
+            heavyball: {
+                name: '⚫ Bola Pesada',
+                damage: 50,
+                radius: 0.6,
+                speed: 10,
+                color: '#1a1a1a',
+                density: 10.0,
+                restitution: 0.3,
+                cooldown: 1000
+            },
+            explosive: {
+                name: '💥 Explosivo',
+                damage: 80,
+                radius: 0.5,
+                speed: 12,
+                color: '#ff6600',
+                density: 3.0,
+                restitution: 0.4,
+                cooldown: 1500,
+                explosive: true,
+                explosionRadius: 3.0
+            },
+            cluster: {
+                name: '🎆 Cluster',
+                damage: 20,
+                radius: 0.3,
+                speed: 14,
+                color: '#ffff00',
+                density: 2.0,
+                restitution: 0.5,
+                cooldown: 2000,
+                cluster: true,
+                clusterCount: 5
+            },
+            laser: {
+                name: '⚡ Laser',
+                damage: 100,
+                speed: 25,
+                color: '#00ffff',
+                cooldown: 800,
+                laser: true
+            },
+            wrecking: {
+                name: '🏗️ Bola Demolição',
+                damage: 60,
+                radius: 0.8,
+                speed: 8,
+                color: '#808080',
+                density: 15.0,
+                restitution: 0.2,
+                cooldown: 1200
+            },
+            bouncy: {
+                name: '🏀 Bola Elástica',
+                damage: 15,
+                radius: 0.4,
+                speed: 18,
+                color: '#ff00ff',
+                density: 1.0,
+                restitution: 0.95,
+                cooldown: 400
+            },
+            piercing: {
+                name: '🎯 Projétil Perfurante',
+                damage: 40,
+                radius: 0.2,
+                speed: 20,
+                color: '#ffffff',
+                density: 8.0,
+                restitution: 0.1,
+                cooldown: 600,
+                piercing: true
+            }
+        };
+        
+        let currentWeapon = 'cannonball';
+        let lastShootTime = 0;
+        
+        function shootWeapon(targetX, targetY) {
+            const weapon = WEAPONS[currentWeapon];
+            const currentTime = Date.now();
+            
+            if (currentTime - lastShootTime < weapon.cooldown) return;
+            lastShootTime = currentTime;
+            
+            const startX = canvas.width / 2;
+            const startY = canvas.height / 2;
+            
+            const dx = targetX - startX;
+            const dy = targetY - startY;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            
+            const vx = (dx / distance) * weapon.speed;
+            const vy = (dy / distance) * weapon.speed;
+            
+            if (weapon.laser) {
+                shootLaser(startX, startY, targetX, targetY, weapon);
+            } else if (weapon.cluster) {
+                shootCluster(startX, startY, vx, vy, weapon);
+            } else {
+                createProjectile(startX, startY, vx, vy, weapon);
+            }
+        }
+        
+        function createProjectile(x, y, vx, vy, weapon) {
+            const body = world.createBody({
+                type: 'dynamic',
+                position: Vec2(x / SCALE, y / SCALE),
+                bullet: true
+            });
+            
+            body.createFixture(pl.Circle(weapon.radius), {
+                density: weapon.density,
+                friction: 0.5,
+                restitution: weapon.restitution
+            });
+            
+            body.setLinearVelocity(Vec2(vx, vy));
+            
+            const projectile = {
+                body: body,
+                radius: weapon.radius,
+                color: weapon.color,
+                damage: weapon.damage,
+                lifetime: 300,
+                weapon: weapon,
+                trail: []
+            };
+            
+            gameState.projectiles.push(projectile);
+        }
+        
+        function shootLaser(startX, startY, targetX, targetY, weapon) {
+            const angle = Math.atan2(targetY - startY, targetX - startX);
+            const maxDistance = 2000;
+            
+            const endX = startX + Math.cos(angle) * maxDistance;
+            const endY = startY + Math.sin(angle) * maxDistance;
+            
+            // Criar linha de laser visual
+            gameState.projectiles.push({
+                type: 'laser',
+                x1: startX,
+                y1: startY,
+                x2: endX,
+                y2: endY,
+                color: weapon.color,
+                damage: weapon.damage,
+                lifetime: 10,
+                width: 5
+            });
+            
+            // Aplicar dano em todos os blocos na linha
+            gameState.blocks.forEach(block => {
+                const pos = block.body.getPosition();
+                const blockX = pos.x * SCALE;
+                const blockY = pos.y * SCALE;
+                
+                if (pointToLineDistance(blockX, blockY, startX, startY, endX, endY) < 30) {
+                    damageBlock(block, weapon.damage);
+                }
+            });
+        }
+        
+        function shootCluster(x, y, vx, vy, weapon) {
+            const mainBody = world.createBody({
+                type: 'dynamic',
+                position: Vec2(x / SCALE, y / SCALE),
+                bullet: true
+            });
+            
+            mainBody.createFixture(pl.Circle(weapon.radius), {
+                density: weapon.density,
+                friction: 0.5,
+                restitution: weapon.restitution
+            });
+            
+            mainBody.setLinearVelocity(Vec2(vx, vy));
+            
+            const projectile = {
+                body: mainBody,
+                radius: weapon.radius,
+                color: weapon.color,
+                damage: weapon.damage,
+                lifetime: 120,
+                weapon: weapon,
+                isCluster: true,
+                trail: []
+            };
+            
+            gameState.projectiles.push(projectile);
+        }
+        
+        function explodeCluster(proj) {
+            const pos = proj.body.getPosition();
+            const x = pos.x * SCALE;
+            const y = pos.y * SCALE;
+            
+            for (let i = 0; i < proj.weapon.clusterCount; i++) {
+                const angle = (Math.PI * 2 / proj.weapon.clusterCount) * i;
+                const speed = 8;
+                
+                createProjectile(
+                    x, y,
+                    Math.cos(angle) * speed,
+                    Math.sin(angle) * speed,
+                    {
+                        radius: 0.2,
+                        color: '#ffff00',
+                        damage: proj.weapon.damage / 2,
+                        density: 2.0,
+                        restitution: 0.7
+                    }
+                );
+            }
+            
+            createExplosionEffect(x, y, 2.0, '#ffff00');
+        }
+        
+        function explodeProjectile(proj) {
+            const pos = proj.body.getPosition();
+            const x = pos.x * SCALE;
+            const y = pos.y * SCALE;
+            
+            createExplosionEffect(x, y, proj.weapon.explosionRadius, proj.weapon.color);
+            
+            // Dano em área
+            gameState.blocks.forEach(block => {
+                const blockPos = block.body.getPosition();
+                const dx = blockPos.x - pos.x;
+                const dy = blockPos.y - pos.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distance < proj.weapon.explosionRadius) {
+                    const damageFactor = 1 - (distance / proj.weapon.explosionRadius);
+                    damageBlock(block, proj.weapon.damage * damageFactor);
+                    
+                    // Aplicar força explosiva
+                    const force = 50 * damageFactor;
+                    const angle = Math.atan2(dy, dx);
+                    block.body.applyLinearImpulse(
+                        Vec2(Math.cos(angle) * force, Math.sin(angle) * force),
+                        block.body.getWorldCenter()
+                    );
+                }
+            });
+        }
+        
+        function createExplosionEffect(x, y, radius, color) {
+            for (let i = 0; i < 30; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 3 + Math.random() * 6;
+                
+                gameState.particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    radius: 3 + Math.random() * 5,
+                    color: color,
+                    life: 40 + Math.random() * 40,
+                    maxLife: 80
+                });
+            }
+        }
+        
+        function pointToLineDistance(px, py, x1, y1, x2, y2) {
+            const A = px - x1;
+            const B = py - y1;
+            const C = x2 - x1;
+            const D = y2 - y1;
+            
+            const dot = A * C + B * D;
+            const lenSq = C * C + D * D;
+            let param = -1;
+            
+            if (lenSq !== 0) param = dot / lenSq;
+            
+            let xx, yy;
+            
+            if (param < 0) {
+                xx = x1;
+                yy = y1;
+            } else if (param > 1) {
+                xx = x2;
+                yy = y2;
+            } else {
+                xx = x1 + param * C;
+                yy = y1 + param * D;
+            }
+            
+            const dx = px - xx;
+            const dy = py - yy;
+            return Math.sqrt(dx * dx + dy * dy);
+        }
+        
+        // ==============================================
+        // SISTEMA DE DANO E DESTRUIÇÃO
+        // ==============================================
+        
+        function checkJointStress() {
+            gameState.joints.forEach(jointData => {
+                if (jointData.broken) return;
+                
+                const reactionForce = jointData.joint.getReactionForce(1/60);
+                const forceMagnitude = Math.sqrt(reactionForce.x * reactionForce.x + reactionForce.y * reactionForce.y);
+                
+                if (forceMagnitude > jointData.strength) {
+                    breakJoint(jointData);
+                }
+            });
+        }
+        
+        function breakJoint(jointData) {
+            if (jointData.broken) return;
+            
+            jointData.broken = true;
+            world.destroyJoint(jointData.joint);
+            
+            // Remover referências
+            jointData.block1.joints = jointData.block1.joints.filter(j => j !== jointData);
+            jointData.block2.joints = jointData.block2.joints.filter(j => j !== jointData);
+            
+            // Efeito visual
+            const pos1 = jointData.block1.body.getPosition();
+            const pos2 = jointData.block2.body.getPosition();
+            const midX = (pos1.x + pos2.x) / 2 * SCALE;
+            const midY = (pos1.y + pos2.y) / 2 * SCALE;
+            
+            createParticles(midX, midY, '#ffaa00', 10);
+        }
+        
+        function damageBlock(blockData, damage) {
+            blockData.health -= damage;
+            
+            if (blockData.health <= 0) {
+                destroyBlock(blockData);
+            }
+        }
+        
+        function destroyBlock(blockData) {
+            const pos = blockData.body.getPosition();
+            createParticles(pos.x * SCALE, pos.y * SCALE, blockData.color, 20);
+            
+            // Quebrar joints conectados
+            blockData.joints.forEach(jointData => {
+                if (!jointData.broken) {
+                    breakJoint(jointData);
+                }
+            });
+            
+            // Remover corpo
+            world.destroyBody(blockData.body);
+            
+            // Remover do array
+            gameState.blocks = gameState.blocks.filter(b => b !== blockData);
+            
+            gameState.destroyedCount++;
+            gameState.score += 10;
+            updateStats();
+        }
+        
+        // ==============================================
+        // PARTÍCULAS
+        // ==============================================
+        
+        function createParticles(x, y, color, count) {
+            for (let i = 0; i < count; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 2 + Math.random() * 4;
+                
+                gameState.particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    radius: 2 + Math.random() * 3,
+                    color: color,
+                    life: 30 + Math.random() * 30,
+                    maxLife: 60
+                });
+            }
+        }
+        
+        // ==============================================
+        // MODO CONSTRUÇÃO
+        // ==============================================
+        
+        function toggleBuildMode() {
+            gameState.buildMode = !gameState.buildMode;
+            document.getElementById('btnBuildMode').classList.toggle('active', gameState.buildMode);
+            document.getElementById('blockPaletteSection').style.display = gameState.buildMode ? 'block' : 'none';
+        }
+        
+        function handleBuildClick(x, y) {
+            const blockSize = 40;
+            createBlock(x, y, blockSize, blockSize, gameState.selectedMaterial);
+            
+            setTimeout(() => {
+                connectNearbyBlocks(true);
+                updateStats();
+            }, 100);
+        }
+        
+        function removeBlockAtPosition(x, y) {
+            const clickPos = Vec2(x / SCALE, y / SCALE);
+            
+            for (let i = gameState.blocks.length - 1; i >= 0; i--) {
+                const block = gameState.blocks[i];
+                const fixtures = block.body.getFixtureList();
+                
+                if (fixtures && fixtures.testPoint(clickPos)) {
+                    if (!block.fixed) {
+                        destroyBlock(block);
+                        break;
+                    }
+                }
+            }
+        }
+        
+        // ==============================================
+        // LIMPAR CENA
+        // ==============================================
+        
+        function clearScene() {
+            // Destruir todos os blocos
+            gameState.blocks.forEach(block => {
+                if (block.body) {
+                    world.destroyBody(block.body);
+                }
+            });
+            
+            // Destruir todos os joints
+            gameState.joints.forEach(jointData => {
+                if (!jointData.broken) {
+                    world.destroyJoint(jointData.joint);
+                }
+            });
+            
+            // Destruir projéteis
+            gameState.projectiles.forEach(proj => {
+                if (proj.body) {
+                    world.destroyBody(proj.body);
+                }
+            });
+            
+            gameState.blocks = [];
+            gameState.joints = [];
+            gameState.projectiles = [];
+            gameState.particles = [];
+            
+            updateStats();
+        }
+        
+        // ==============================================
+        // ATUALIZAR ESTATÍSTICAS
+        // ==============================================
+        
+        function updateStats() {
+            document.getElementById('blockCount').textContent = gameState.blocks.length;
+            document.getElementById('jointCount').textContent = gameState.joints.filter(j => !j.broken).length;
+            document.getElementById('destroyedCount').textContent = gameState.destroyedCount;
+            document.getElementById('score').textContent = gameState.score;
+        }
+        
+        // ==============================================
+        // LOOP PRINCIPAL
+        // ==============================================
+        
+        function update() {
+            // Atualizar física Box2D
+            world.step(TIME_STEP, 8, 3);
+            
+            // Verificar stress nos joints
+            checkJointStress();
+            
+            // Atualizar projéteis
+            gameState.projectiles = gameState.projectiles.filter(proj => {
+                if (proj.type === 'laser') {
+                    proj.lifetime--;
+                    return proj.lifetime > 0;
+                }
+                
+                proj.lifetime--;
+                
+                if (proj.lifetime <= 0) {
+                    // Cluster explode no fim da vida
+                    if (proj.isCluster) {
+                        explodeCluster(proj);
+                    }
+                    
+                    // Explosivo explode sempre
+                    if (proj.weapon && proj.weapon.explosive) {
+                        explodeProjectile(proj);
+                    }
+                    
+                    if (proj.body) {
+                        world.destroyBody(proj.body);
+                    }
+                    return false;
+                }
+                
+                // Trail effect
+                if (proj.body) {
+                    const pos = proj.body.getPosition();
+                    proj.trail.push({ x: pos.x * SCALE, y: pos.y * SCALE });
+                    if (proj.trail.length > 10) proj.trail.shift();
+                    
+                    // Verificar colisão com blocos
+                    const vel = proj.body.getLinearVelocity();
+                    const speed = Math.sqrt(vel.x * vel.x + vel.y * vel.y);
+                    
+                    gameState.blocks.forEach(block => {
+                        if (block.fixed) return;
+                        
+                        const blockPos = block.body.getPosition();
+                        const dx = blockPos.x - pos.x;
+                        const dy = blockPos.y - pos.y;
+                        const distance = Math.sqrt(dx * dx + dy * dy);
+                        
+                        if (distance < 1.0 && speed > 3) {
+                            damageBlock(block, proj.damage);
+                            
+                            // Explosão ao impacto
+                            if (proj.weapon && proj.weapon.explosive) {
+                                explodeProjectile(proj);
+                                proj.lifetime = 0;
+                            }
+                            
+                            // Cluster explode ao impacto
+                            if (proj.isCluster && proj.lifetime < 100) {
+                                explodeCluster(proj);
+                                proj.lifetime = 0;
+                            }
+                        }
+                    });
+                }
+                
+                return true;
+            });
+            
+            // Atualizar partículas
+            gameState.particles = gameState.particles.filter(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.2; // Gravidade
+                p.vx *= 0.98;
+                p.vy *= 0.98;
+                p.life--;
+                return p.life > 0;
+            });
+        }
+        
+        function render() {
+            // Limpar canvas
+            ctx.fillStyle = '#0a0e27';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Desenhar chão
+            if (gameState.ground) {
+                const pos = gameState.ground.getPosition();
+                const fixture = gameState.ground.getFixtureList();
+                const shape = fixture.getShape();
+                
+                ctx.fillStyle = '#1a3a1a';
+                ctx.fillRect(
+                    (pos.x - canvas.width / SCALE / 2) * SCALE,
+                    (pos.y - 0.5) * SCALE,
+                    canvas.width,
+                    1 * SCALE
+                );
+            }
+            
+            // Desenhar joints
+            gameState.joints.forEach(jointData => {
+                if (jointData.broken) return;
+                
+                const pos1 = jointData.block1.body.getPosition();
+                const pos2 = jointData.block2.body.getPosition();
+                
+                ctx.strokeStyle = jointData.type === 'weld' ? 'rgba(255, 0, 0, 0.5)' : 'rgba(0, 255, 255, 0.5)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(pos1.x * SCALE, pos1.y * SCALE);
+                ctx.lineTo(pos2.x * SCALE, pos2.y * SCALE);
+                ctx.stroke();
+            });
+            
+            // Desenhar blocos
+            gameState.blocks.forEach(block => {
+                const pos = block.body.getPosition();
+                const angle = block.body.getAngle();
+                
+                ctx.save();
+                ctx.translate(pos.x * SCALE, pos.y * SCALE);
+                ctx.rotate(-angle); // Negativo porque canvas Y é invertido
+                
+                // Bloco
+                ctx.fillStyle = block.color;
+                ctx.fillRect(-block.width / 2, -block.height / 2, block.width, block.height);
+                
+                // Borda
+                ctx.strokeStyle = 'rgba(0, 0, 0, 0.5)';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(-block.width / 2, -block.height / 2, block.width, block.height);
+                
+                // Barra de vida
+                if (block.health < block.maxHealth) {
+                    const healthPercent = block.health / block.maxHealth;
+                    const barWidth = block.width * 0.8;
+                    
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+                    ctx.fillRect(-barWidth / 2, -block.height / 2 - 8, barWidth, 4);
+                    
+                    ctx.fillStyle = healthPercent > 0.5 ? '#00ff00' : healthPercent > 0.25 ? '#ffff00' : '#ff0000';
+                    ctx.fillRect(-barWidth / 2, -block.height / 2 - 8, barWidth * healthPercent, 4);
+                }
+                
+                ctx.restore();
+            });
+            
+            // Desenhar projéteis
+            gameState.projectiles.forEach(proj => {
+                if (proj.type === 'laser') {
+                    // Desenhar laser
+                    ctx.save();
+                    ctx.strokeStyle = proj.color;
+                    ctx.lineWidth = proj.width;
+                    ctx.shadowBlur = 20;
+                    ctx.shadowColor = proj.color;
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(proj.x1, proj.y1);
+                    ctx.lineTo(proj.x2, proj.y2);
+                    ctx.stroke();
+                    
+                    ctx.lineWidth = proj.width / 2;
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.moveTo(proj.x1, proj.y1);
+                    ctx.lineTo(proj.x2, proj.y2);
+                    ctx.stroke();
+                    
+                    ctx.restore();
+                    return;
+                }
+                
+                // Desenhar trail
+                if (proj.trail && proj.trail.length > 1) {
+                    ctx.save();
+                    ctx.strokeStyle = proj.color;
+                    ctx.lineWidth = proj.radius * SCALE / 2;
+                    ctx.globalAlpha = 0.3;
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(proj.trail[0].x, proj.trail[0].y);
+                    for (let i = 1; i < proj.trail.length; i++) {
+                        ctx.lineTo(proj.trail[i].x, proj.trail[i].y);
+                    }
+                    ctx.stroke();
+                    ctx.restore();
+                }
+                
+                if (proj.body) {
+                    const pos = proj.body.getPosition();
+                    
+                    // Glow effect
+                    ctx.save();
+                    ctx.fillStyle = proj.color;
+                    ctx.shadowBlur = 15;
+                    ctx.shadowColor = proj.color;
+                    
+                    ctx.beginPath();
+                    ctx.arc(pos.x * SCALE, pos.y * SCALE, proj.radius * SCALE, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // Core branco
+                    ctx.shadowBlur = 0;
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(pos.x * SCALE, pos.y * SCALE, proj.radius * SCALE / 2, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    ctx.restore();
+                }
+            });
+            
+            // Desenhar partículas
+            gameState.particles.forEach(p => {
+                ctx.globalAlpha = p.life / p.maxLife;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1.0;
+            
+            // Mira
+            if (!gameState.buildMode) {
+                ctx.strokeStyle = '#00ff00';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(gameState.mousePos.x, gameState.mousePos.y, 20, 0, Math.PI * 2);
+                ctx.stroke();
+                
+                ctx.beginPath();
+                ctx.moveTo(gameState.mousePos.x - 10, gameState.mousePos.y);
+                ctx.lineTo(gameState.mousePos.x + 10, gameState.mousePos.y);
+                ctx.moveTo(gameState.mousePos.x, gameState.mousePos.y - 10);
+                ctx.lineTo(gameState.mousePos.x, gameState.mousePos.y + 10);
+                ctx.stroke();
+            }
+        }
+        
+        function gameLoop() {
+            update();
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+        
+        // ==============================================
+        // EVENT LISTENERS
+        // ==============================================
+        
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            if (gameState.buildMode) {
+                handleBuildClick(x, y);
+            } else {
+                shootWeapon(x, y);
+            }
+        });
+        
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            gameState.mousePos.x = e.clientX - rect.left;
+            gameState.mousePos.y = e.clientY - rect.top;
+        });
+        
+        canvas.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            removeBlockAtPosition(x, y);
+        });
+        
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'KeyB') toggleBuildMode();
+            if (e.code === 'KeyR') removeBlockAtPosition(gameState.mousePos.x, gameState.mousePos.y);
+            if (e.code === 'Space') {
+                e.preventDefault();
+                clearScene();
+                spawnBuilding();
+            }
+            
+            // Trocar armas com teclas numéricas
+            const weaponKeys = Object.keys(WEAPONS);
+            if (e.code >= 'Digit1' && e.code <= 'Digit9') {
+                const index = parseInt(e.code.replace('Digit', '')) - 1;
+                if (index < weaponKeys.length) {
+                    currentWeapon = weaponKeys[index];
+                    updateWeaponButtons();
+                }
+            }
+        });
+        
+        // Botões removidos - agora estão inline no HTML
+        document.getElementById('btnBuildMode').addEventListener('click', toggleBuildMode);
+        document.getElementById('btnReset').addEventListener('click', () => {
+            clearScene();
+            gameState.destroyedCount = 0;
+            gameState.score = 0;
+            updateStats();
+        });
+        
+        // ==============================================
+        // INTERFACE DE ARMAS
+        // ==============================================
+        
+        function initWeaponButtons() {
+            const container = document.getElementById('weaponButtons');
+            
+            Object.keys(WEAPONS).forEach(key => {
+                const weapon = WEAPONS[key];
+                const btn = document.createElement('button');
+                btn.className = 'btn';
+                btn.id = `weapon-${key}`;
+                btn.textContent = weapon.name;
+                
+                if (key === currentWeapon) {
+                    btn.classList.add('active');
+                }
+                
+                btn.addEventListener('click', () => {
+                    currentWeapon = key;
+                    updateWeaponButtons();
+                });
+                
+                container.appendChild(btn);
+            });
+        }
+        
+        function updateWeaponButtons() {
+            Object.keys(WEAPONS).forEach(key => {
+                const btn = document.getElementById(`weapon-${key}`);
+                if (btn) {
+                    if (key === currentWeapon) {
+                        btn.classList.add('active');
+                    } else {
+                        btn.classList.remove('active');
+                    }
+                }
+            });
+        }
+        
+        // ==============================================
+        // PALETA DE BLOCOS
+        // ==============================================
+        
+        function initBlockPalette() {
+            const palette = document.getElementById('blockPalette');
+            
+            Object.keys(MATERIALS).forEach(key => {
+                const mat = MATERIALS[key];
+                const option = document.createElement('div');
+                option.className = 'block-option';
+                if (key === gameState.selectedMaterial) {
+                    option.classList.add('active');
+                }
+                
+                option.innerHTML = `
+                    <div class="block-color" style="background: ${mat.color}"></div>
+                    <div class="block-name">${mat.name}</div>
+                `;
+                
+                option.addEventListener('click', () => {
+                    gameState.selectedMaterial = key;
+                    document.querySelectorAll('.block-option').forEach(o => o.classList.remove('active'));
+                    option.classList.add('active');
+                });
+                
+                palette.appendChild(option);
+            });
+        }
+        
+        // ==============================================
+        // INICIALIZAÇÃO
+        // ==============================================
+        
+        function init() {
+            initWeaponButtons();
+            initBlockPalette();
+            spawnBuilding();
+            gameLoop();
+        }
+        
+        init();
+    </script>
+</body>
+</html>
