@@ -2,7 +2,7 @@
 
 Um simulador interativo de destruição física baseado no motor **Planck.js** (Box2D), onde você pode construir estruturas complexas e testar diferentes armas de demolição em tempo real.
 
-![Demo]([https://img.shields.io/badge/demo-online-green](https://rascunho2607.github.io/physics-demolition/)) ![Physics](https://img.shields.io/badge/physics-planck.js-blue)
+![Demo](https://rascunho2607.github.io/physics-demolition/) ![Physics](https://img.shields.io/badge/physics-planck.js-blue)
 
 ## 🎮 Funcionalidades
 
